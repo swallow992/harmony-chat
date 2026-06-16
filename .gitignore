@@ -1,0 +1,40 @@
+# Harmony / DevEco generated files
+.hvigor/
+.idea/
+build/
+entry/build/
+JhCommon/build/
+*.hap
+*.hsp
+*.har
+*.app
+*.idsig
+
+# Dependencies
+oh_modules/
+**/oh_modules/
+node_modules/
+
+# Local SDK / machine config
+local.properties
+*.iml
+
+# Relay runtime data
+scripts/chat-relay-data.json
+scripts/chat-relay-data*.json
+scripts/chat-relay-media/
+scripts/chat-relay-media-test/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+
+# Test and cache output
+coverage/
+dist/
+out/
