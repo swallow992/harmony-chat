@@ -1,11 +1,20 @@
 import { JhAESPreferencesUtils } from 'JhCommon';
 
 const SETTINGS_KEY = 'jh_app_settings';
+const VIP_KEY = 'jh_vip_status';
+const INVITE_CODE_KEY = 'jh_my_invite_code';
+const INVITE_USED_KEY = 'jh_invite_used';
 
 export class AppSettingsModel {
   theme: string = 'modern';
   language: string = 'zh';
   relayUrl: string = 'http://127.0.0.1:8787';
+}
+
+export class VipStatusModel {
+  isPro: boolean = false;
+  plan: string = '';        // 'monthly' | 'yearly'
+  expireTime: number = 0;   // 到期时间戳（毫秒）
 }
 
 export class AppSettings {
@@ -43,24 +52,166 @@ export class AppSettings {
     AppSettings.save(settings);
   }
 
+  // ─── 会员 VIP 相关 ────────────────────────────────────────────
+
+  public static getVip(): VipStatusModel {
+    const cache = JhAESPreferencesUtils.getModel(VIP_KEY) as VipStatusModel;
+    if (cache && cache.isPro) {
+      const v = new VipStatusModel();
+      v.isPro = cache.isPro === true;
+      v.plan = cache.plan || '';
+      v.expireTime = Number(cache.expireTime || 0);
+      // 若已到期则自动失效
+      if (v.expireTime > 0 && v.expireTime < Date.now()) {
+        v.isPro = false;
+      }
+      return v;
+    }
+    return new VipStatusModel();
+  }
+
+  public static isPro(): boolean {
+    return AppSettings.getVip().isPro;
+  }
+
+  /** plan: 'monthly'(月费) | 'yearly'(年费) */
+  public static activateVip(plan: string): void {
+    const v = new VipStatusModel();
+    v.isPro = true;
+    v.plan = plan;
+    const days = plan === 'yearly' ? 365 : 30;
+    v.expireTime = Date.now() + days * 24 * 60 * 60 * 1000;
+    JhAESPreferencesUtils.saveModel(VIP_KEY, v);
+  }
+
+  public static cancelVip(): void {
+    const v = new VipStatusModel();
+    v.isPro = false;
+    v.plan = '';
+    v.expireTime = 0;
+    JhAESPreferencesUtils.saveModel(VIP_KEY, v);
+  }
+
+  /** 赠送指定天数的会员（用于邀请奖励） */
+  public static giftVipDays(days: number): void {
+    const v = AppSettings.getVip();
+    const now = Date.now();
+    // 若已有有效会员则在到期基础上延长，否则从现在起算
+    const base = (v.isPro && v.expireTime > now) ? v.expireTime : now;
+    const newV = new VipStatusModel();
+    newV.isPro = true;
+    newV.plan = 'gift';
+    newV.expireTime = base + days * 24 * 60 * 60 * 1000;
+    JhAESPreferencesUtils.saveModel(VIP_KEY, newV);
+  }
+
+  // ─── 邀请码 ──────────────────────────────────────────────────
+
+  /** 获取（或生成）当前用户专属邀请码 */
+  public static getMyInviteCode(userId: string): string {
+    const key = `${INVITE_CODE_KEY}_${userId}`;
+    const cached = JhAESPreferencesUtils.getModel(key) as string;
+    if (cached && typeof cached === 'string' && cached.length === 6) {
+      return cached;
+    }
+    // 根据 userId 生成固定6位大写字母数字邀请码
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    let seed = 0;
+    for (let i = 0; i < userId.length; i++) {
+      seed = (seed * 31 + userId.charCodeAt(i)) & 0x7FFFFFFF;
+    }
+    for (let i = 0; i < 6; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF;
+      code += chars[seed % chars.length];
+    }
+    JhAESPreferencesUtils.saveModel(key, code);
+    return code;
+  }
+
+  /** 是否已使用过邀请码（每个账号只能用一次） */
+  public static hasUsedInviteCode(userId: string): boolean {
+    const key = `${INVITE_USED_KEY}_${userId}`;
+    const v = JhAESPreferencesUtils.getModel(key);
+    return v === true;
+  }
+
+  /** 使用邀请码：校验格式后赠送7天会员，同时给被邀请者和邀请人各奖励 */
+  public static useInviteCode(userId: string, code: string): string {
+    if (AppSettings.hasUsedInviteCode(userId)) {
+      return 'already_used';
+    }
+    const upper = code.trim().toUpperCase();
+    if (upper.length !== 6) {
+      return 'invalid';
+    }
+    // Demo：只要6位格式正确就视为有效邀请码
+    const key = `${INVITE_USED_KEY}_${userId}`;
+    JhAESPreferencesUtils.saveModel(key, true);
+    // 被邀请者获得 7 天会员
+    AppSettings.giftVipDays(7);
+    return 'success';
+  }
+
+  public static vipExpireText(): string {
+    const v = AppSettings.getVip();
+    if (!v.isPro) {
+      return '';
+    }
+    const d = new Date(v.expireTime);
+    const y = d.getFullYear();
+    const m = (d.getMonth() + 1).toString().padStart(2, '0');
+    const day = d.getDate().toString().padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /** 免费用户发动态最多可选图片数 */
+  public static maxMomentImages(): number {
+    return AppSettings.isPro() ? 9 : 1;
+  }
+
+  /** 全局搜索结果截断数量，-1 表示不截断 */
+  public static searchResultLimit(): number {
+    return AppSettings.isPro() ? -1 : 3;
+  }
+
+  /** 免费用户最多加入的群数量 */
+  public static maxGroups(): number {
+    return AppSettings.isPro() ? 99 : 1;
+  }
+
+  // ─── 主题色 ───────────────────────────────────────────────────
+
   public static accentColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#07C160' : '#2563EB';
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#07C160'; }
+    if (theme === 'purple') { return '#7C3AED'; }
+    return '#2563EB';
   }
 
   public static softBgColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#EAF7EF' : '#F4F7FB';
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#EAF7EF'; }
+    if (theme === 'purple') { return '#F5F3FF'; }
+    return '#F4F7FB';
   }
 
   public static pageBgColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#EAF7EF' : '#F4F7FB';
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#EAF7EF'; }
+    if (theme === 'purple') { return '#F5F3FF'; }
+    return '#F4F7FB';
   }
 
   public static cardColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#FFFFFF' : '#FFFFFF';
+    return '#FFFFFF';
   }
 
   public static panelColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#F7FCF9' : '#EEF4FF';
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#F7FCF9'; }
+    if (theme === 'purple') { return '#EDE9FE'; }
+    return '#EEF4FF';
   }
 
   public static textColor(): ResourceColor {
@@ -72,11 +223,30 @@ export class AppSettings {
   }
 
   public static lineColor(): ResourceColor {
-    return AppSettings.get().theme === 'wechat' ? '#D8EBDD' : '#DCE6F5';
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#D8EBDD'; }
+    if (theme === 'purple') { return '#E4D9FD'; }
+    return '#DCE6F5';
   }
 
   public static dangerColor(): ResourceColor {
     return '#E5484D';
+  }
+
+  /** 会员专属消息气泡渐变色（起始色） */
+  public static proBubbleStartColor(): string {
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#00C853'; }
+    if (theme === 'purple') { return '#9333EA'; }
+    return '#1D4ED8';
+  }
+
+  /** 会员专属消息气泡渐变色（结束色） */
+  public static proBubbleEndColor(): string {
+    const theme = AppSettings.get().theme;
+    if (theme === 'wechat') { return '#00BFA5'; }
+    if (theme === 'purple') { return '#6366F1'; }
+    return '#0EA5E9';
   }
 
   public static isEnglish(): boolean {

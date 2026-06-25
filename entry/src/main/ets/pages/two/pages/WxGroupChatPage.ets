@@ -3,8 +3,9 @@
 ///  description:  群聊
 
 import { router } from '@kit.ArkUI'
-import { BaseNavigation, JhProgressHUD } from 'JhCommon'
+import { BaseNavigation, JhDialog, JhProgressHUD } from 'JhCommon'
 import { AppSettings } from '../../../common/AppSettings';
+// AppSettings.isPro / maxGroups 已在此文件中使用
 import { ChatStore } from '../../../common/ChatStore';
 import { CurrentUser } from '../../../common/CurrentUser';
 import { RelayGroup, RelayService, RelayUser } from '../../../common/RelayService';
@@ -124,15 +125,28 @@ struct WxGroupChatPage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Button(item.joined ? '进入' : '加入')
-        .width('64vp')
-        .height('34vp')
-        .fontSize('14fp')
-        .fontColor(Color.White)
-        .backgroundColor(item.joined ? AppSettings.accentColor() : '#64748B')
-        .onClick(() => {
-          this.joinAndOpen(item)
-        })
+      Column({ space: 6 }) {
+        Button(item.joined ? '进入' : '加入')
+          .width('64vp')
+          .height('34vp')
+          .fontSize('14fp')
+          .fontColor(Color.White)
+          .backgroundColor(item.joined ? AppSettings.accentColor() : '#64748B')
+          .onClick(() => {
+            this.joinAndOpen(item)
+          })
+        if (item.joined) {
+          Button('📊 榜')
+            .width('64vp')
+            .height('26vp')
+            .fontSize('12fp')
+            .fontColor(AppSettings.accentColor())
+            .backgroundColor(AppSettings.softBgColor())
+            .onClick(() => {
+              this.showLeaderboard(item)
+            })
+        }
+      }
     }
     .width('100%')
     .padding({ left: '14vp', right: '12vp', top: '12vp', bottom: '12vp' })
@@ -184,9 +198,31 @@ struct WxGroupChatPage {
     this.isLoading = false
   }
 
+  joinedCount(): number {
+    return this.groups.filter((g: RelayGroup) => g.joined).length
+  }
+
+  checkGroupLimit(): boolean {
+    if (AppSettings.isPro()) {
+      return true
+    }
+    const limit = AppSettings.maxGroups()
+    if (this.joinedCount() >= limit) {
+      JhProgressHUD.showText(`免费版最多加入 ${limit} 个群聊，开通 Pro 可无限加群`)
+      setTimeout(() => {
+        router.pushUrl({ url: 'pages/four/pages/VipPage' })
+      }, 1200)
+      return false
+    }
+    return true
+  }
+
   async createOrJoinGroup(): Promise<void> {
     const name = this.keyword.trim()
     if (name.length === 0) {
+      return
+    }
+    if (!this.checkGroupLimit()) {
       return
     }
     this.selfUser = await CurrentUser.registerOnline()
@@ -204,6 +240,9 @@ struct WxGroupChatPage {
     this.selfUser = await CurrentUser.registerOnline()
     let target = group
     if (!group.joined) {
+      if (!this.checkGroupLimit()) {
+        return
+      }
       const joined = await RelayService.joinGroup(group.id, this.selfUser)
       if (!joined) {
         JhProgressHUD.showError('加入群聊失败')
@@ -227,6 +266,39 @@ struct WxGroupChatPage {
         peerId: group.id,
         avatarUrl: group.avatarUrl
       }
+    })
+  }
+
+  showLeaderboard(group: RelayGroup): void {
+    const roomId = RelayService.makeGroupRoomId(group.id)
+    const messages = ChatStore.getMessages(roomId)
+    // 按发言者统计发言数
+    const countMap: Map<string, number> = new Map()
+    for (const msg of messages) {
+      const sender = msg.sender || '未知'
+      countMap.set(sender, (countMap.get(sender) ?? 0) + 1)
+    }
+    // 排序取 Top5
+    const entries: Array<{ name: string; count: number }> = []
+    countMap.forEach((count, name) => {
+      entries.push({ name, count })
+    })
+    entries.sort((a, b) => b.count - a.count)
+    const top = entries.slice(0, 5)
+
+    if (top.length === 0) {
+      JhProgressHUD.showText('本群暂无消息记录')
+      return
+    }
+
+    const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣']
+    const lines = top.map((e, i) => `${medals[i]}  ${e.name}  ·  ${e.count} 条消息`)
+    const content = lines.join('\n')
+    JhDialog.show({
+      title: `🏆 ${group.name || group.id} · 活跃榜`,
+      message: content,
+      hiddenCancel: true,
+      rightText: '关闭'
     })
   }
 

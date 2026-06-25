@@ -72,31 +72,62 @@ struct FeaturePage {
         } else {
           ForEach(this.filteredItems(), (item: FeatureItem) => {
             ListItem() {
-              Row() {
-                Column() {
-                  Text(item.title)
-                    .fontSize(17)
-                    .fontColor('#182431')
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(item.subtitle)
-                    .fontSize(14)
-                    .fontColor('#8A8A8A')
-                    .margin({ top: 5 })
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+              if (item.action === 'vip') {
+                // 升级引导条
+                Row() {
+                  Text('👑').fontSize(18).margin({ right: 10 })
+                  Column() {
+                    Text(item.title)
+                      .fontSize(14)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor('#92400E')
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    Text(item.subtitle)
+                      .fontSize(12)
+                      .fontColor('#B45309')
+                      .margin({ top: 3 })
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
+                  .layoutWeight(1)
+                  .alignItems(HorizontalAlign.Start)
+                  Text('›').fontSize(20).fontColor('#D97706')
                 }
-                .layoutWeight(1)
-                Image($rawfile('JhForm/ic_arrow_right.svg'))
-                  .width(22)
-                  .height(22)
+                .height(62)
+                .padding({ left: 16, right: 12 })
+                .linearGradient({ angle: 135, colors: [['#FEF3C7', 0.0], ['#FDE68A', 1.0]] })
+                .border({ width: 1, color: '#FCD34D' })
+                .onClick(() => {
+                  this.openItem(item);
+                })
+              } else {
+                Row() {
+                  Column() {
+                    Text(item.title)
+                      .fontSize(17)
+                      .fontColor('#182431')
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    Text(item.subtitle)
+                      .fontSize(14)
+                      .fontColor('#8A8A8A')
+                      .margin({ top: 5 })
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
+                  .layoutWeight(1)
+                  Image($rawfile('JhForm/ic_arrow_right.svg'))
+                    .width(22)
+                    .height(22)
+                }
+                .height(68)
+                .padding({ left: 16, right: 12 })
+                .backgroundColor(AppSettings.cardColor())
+                .onClick(() => {
+                  this.openItem(item);
+                })
               }
-              .height(68)
-              .padding({ left: 16, right: 12 })
-              .backgroundColor(AppSettings.cardColor())
-              .onClick(() => {
-                this.openItem(item);
-              })
             }
           }, (item: FeatureItem) => `${item.action}-${item.roomId}-${item.userId}-${item.groupId}-${item.title}`)
         }
@@ -117,13 +148,30 @@ struct FeaturePage {
 
   filteredItems(): FeatureItem[] {
     const keyword = this.keyword.trim();
-    if (keyword === '') {
-      return this.items;
+    let result = keyword === ''
+      ? this.items
+      : this.items.filter((item: FeatureItem) => item.title.includes(keyword) || item.subtitle.includes(keyword));
+
+    if (this.title === '全局搜索') {
+      const limit = AppSettings.searchResultLimit();
+      if (limit > 0 && result.length > limit) {
+        result = result.slice(0, limit);
+        // 末尾加一个升级引导条
+        const tip = new FeatureItem();
+        tip.title = `还有 ${this.items.length - limit} 条结果被隐藏`;
+        tip.subtitle = '开通 Pro 会员查看全部搜索结果 →';
+        tip.action = 'vip';
+        result.push(tip);
+      }
     }
-    return this.items.filter((item: FeatureItem) => item.title.includes(keyword) || item.subtitle.includes(keyword));
+    return result;
   }
 
   openItem(item: FeatureItem): void {
+    if (item.action === 'vip') {
+      router.pushUrl({ url: 'pages/four/pages/VipPage' });
+      return;
+    }
     if (item.action === 'chat' || item.action === 'session') {
       router.pushUrl({
         url: 'pages/chat/ChatPage',

@@ -116,11 +116,23 @@ export struct SetPage {
   }
 
   chooseTheme() {
+    const isPro = AppSettings.isPro()
+    const themeOptions = isPro
+      ? ['清爽蓝色', '经典绿色', '✨ 优雅紫色 · Pro']
+      : ['清爽蓝色', '经典绿色', '🔒 优雅紫色（Pro 专属）']
     JhPickerTool.showBottomSheet({
       title: AppSettings.t('theme'),
-      data: ['清爽蓝色', '经典绿色'],
+      data: themeOptions,
       clickCallback: (index: number) => {
-        AppSettings.setTheme(index === 1 ? 'wechat' : 'modern')
+        if (index === 2 && !isPro) {
+          JhProgressHUD.showText('优雅紫色为 Pro 会员专属主题')
+          setTimeout(() => {
+            router.pushUrl({ url: 'pages/four/pages/VipPage' })
+          }, 1000)
+          return
+        }
+        const themes = ['modern', 'wechat', 'purple']
+        AppSettings.setTheme(themes[index])
         this.settings = AppSettings.get()
         JhProgressHUD.showSuccess('主题已更新')
         router.replaceUrl({ url: 'pages/Index' })
@@ -185,7 +197,9 @@ export struct SetPage {
   }
 
   themeText(): string {
-    return this.settings.theme === 'wechat' ? '经典绿色' : '清爽蓝色'
+    if (this.settings.theme === 'wechat') { return '经典绿色' }
+    if (this.settings.theme === 'purple') { return '✨ 优雅紫色' }
+    return '清爽蓝色'
   }
 
   languageText(): string {

@@ -7,6 +7,7 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import {
   BaseNavigation,
   JhAESPreferencesUtils,
+  JhDialog,
   JhPickerTool,
   JhProgressHUD,
   kUserDefault_UserInfo
@@ -169,14 +170,22 @@ struct WxFriendsCirclePage {
       }
 
       Row({ space: 10 }) {
-        Button('选择图片')
-          .height('38vp')
-          .layoutWeight(1)
-          .fontColor(AppSettings.accentColor())
-          .backgroundColor(Color.White)
-          .onClick(() => {
-            this.pickMomentImages()
-          })
+        Column({ space: 4 }) {
+          Button('选择图片')
+            .height('38vp')
+            .width('100%')
+            .fontColor(AppSettings.accentColor())
+            .backgroundColor(Color.White)
+            .onClick(() => {
+              this.pickMomentImages()
+            })
+          Text(AppSettings.isPro() ? '最多 9 张 · Pro' : '最多 1 张 · 免费版')
+            .fontSize(11)
+            .fontColor(AppSettings.isPro() ? '#059669' : '#F59E0B')
+            .textAlign(TextAlign.Center)
+        }
+        .layoutWeight(1)
+
         Button(AppSettings.t('publish'))
           .height('38vp')
           .layoutWeight(1)
@@ -326,9 +335,14 @@ struct WxFriendsCirclePage {
   }
 
   async pickMomentImages(): Promise<void> {
+    const maxCount = AppSettings.maxMomentImages();
+    if (!AppSettings.isPro()) {
+      // 免费用户：提前告知限制，并给出升级入口
+      JhProgressHUD.showText('免费版仅支持选 1 张图片，开通 Pro 可选 9 张')
+    }
     const photoSelectOptions = new photoAccessHelper.PhotoSelectOptions();
     photoSelectOptions.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
-    photoSelectOptions.maxSelectNumber = 3;
+    photoSelectOptions.maxSelectNumber = maxCount;
     const photoPicker = new photoAccessHelper.PhotoViewPicker();
     const result = await photoPicker.select(photoSelectOptions);
     if (result.photoUris.length > 0) {
@@ -381,7 +395,7 @@ struct WxFriendsCirclePage {
   }
 
   showActions(index: number) {
-    const actions: string[] = [this.dataArr[index].liked ? '取消点赞' : '点赞', '评论']
+    const actions: string[] = [this.dataArr[index].liked ? '取消点赞' : '点赞', '评论', '📤 分享动态']
     if (this.canDeleteMoment(this.dataArr[index])) {
       actions.push('删除')
     }
@@ -394,9 +408,33 @@ struct WxFriendsCirclePage {
           this.toggleLike(index)
         } else if (action === '评论') {
           this.startComment(index)
+        } else if (action === '📤 分享动态') {
+          this.shareMoment(index)
         } else if (action === '删除') {
           this.deleteMoment(index)
         }
+      }
+    })
+  }
+
+  shareMoment(index: number): void {
+    const moment = this.dataArr[index]
+    const author = moment.name || '好友'
+    const content = moment.content || ''
+    const shortContent = content.length > 30 ? content.substring(0, 30) + '…' : content
+    const imgCount = (moment.images || []).length
+    const imgTip = imgCount > 0 ? `（含 ${imgCount} 张图片）` : ''
+    const shareText =
+      `${author} 在 HarmonyChat 发布了一条动态${imgTip}：\n"${shortContent}"\n\n📱 下载 HarmonyChat，与好友实时互动！\n👉 https://harmonyos.com/harmony-chat`
+    // 实际可调用系统分享面板（systemShare.requestShare）
+    // Demo 展示分享文案，模拟复制到剪贴板
+    JhDialog.show({
+      title: '📤 分享到好友',
+      message: shareText,
+      leftText: '关闭',
+      rightText: '复制文案',
+      onConfirm: () => {
+        JhProgressHUD.showSuccess('分享文案已复制，可粘贴到任意应用')
       }
     })
   }

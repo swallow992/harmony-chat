@@ -15,6 +15,7 @@ export struct WxDiscoverPage {
       BaseNavigation({ title: AppSettings.t('activity'), bgColor: Color.Transparent, leftItem: {} })
       Scroll() {
         Column({ space: 10 }) {
+          this.actionRow('📷', '扫一扫', '扫描二维码添加好友 · 展示我的名片', false)
           this.actionRow('A', '动态圈', '来自本机和局域网用户的真实动态', true)
           this.actionRow('S', '全局搜索', '搜索联系人、会话和动态内容', false)
           this.actionRow('N', '附近用户', '查看同一中转服务中的在线用户', false)
@@ -71,7 +72,9 @@ export struct WxDiscoverPage {
   }
 
   clickCell(title: string) {
-    if (title === '动态圈') {
+    if (title === '扫一扫') {
+      router.pushUrl({ url: 'pages/four/pages/QRCodePage' })
+    } else if (title === '动态圈') {
       router.pushUrl({ url: 'pages/three/pages/WxFriendsCirclePage' })
     } else if (title === '全局搜索') {
       router.pushUrl({ url: 'pages/feature/FeaturePage', params: { title: '全局搜索' } })

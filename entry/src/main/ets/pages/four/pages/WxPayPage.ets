@@ -179,6 +179,8 @@ struct WxPayPage {
         router.pushUrl({ url: 'pages/feature/FeaturePage', params: { title: '全局搜索' } })
       } else if (title === '中转设置') {
         router.pushUrl({ url: 'pages/four/pages/SetPage' })
+      } else if (title === '我的名片') {
+        router.pushUrl({ url: 'pages/four/pages/QRCodePage' })
       } else if (title === '个人资料') {
         router.pushUrl({ url: 'pages/four/pages/WxPersonInfoPage' })
       } else {
@@ -189,7 +191,7 @@ struct WxPayPage {
 
   serviceTitle(groupIndex: number, itemIndex: number): string {
     const titles: string[][] = [
-      ['添加联系人', '群聊', '动态圈', '全局搜索', '文件助手', '中转设置'],
+      ['添加联系人', '群聊', '动态圈', '全局搜索', '我的名片', '中转设置'],
       ['个人资料', '资料同步', '黑名单', '重点联系人'],
       ['主题设置', '语言设置', '缓存管理']
     ]

@@ -145,12 +145,25 @@ struct ChatPage {
         if (this.isImageMessage(item)) {
           this.imageBubble(item)
         } else {
-          Text(item.content)
-            .fontSize(16)
-            .fontColor(item.isMe ? Color.White : '#182431')
-            .padding({ left: 12, right: 12, top: 9, bottom: 9 })
-            .backgroundColor(item.isMe ? AppSettings.accentColor() : Color.White)
-            .borderRadius(8)
+          if (item.isMe && AppSettings.isPro()) {
+            // Pro 会员：渐变气泡
+            Text(item.content)
+              .fontSize(16)
+              .fontColor(Color.White)
+              .padding({ left: 12, right: 12, top: 9, bottom: 9 })
+              .linearGradient({
+                angle: 135,
+                colors: [[AppSettings.proBubbleStartColor(), 0.0], [AppSettings.proBubbleEndColor(), 1.0]]
+              })
+              .borderRadius(8)
+          } else {
+            Text(item.content)
+              .fontSize(16)
+              .fontColor(item.isMe ? Color.White : '#182431')
+              .padding({ left: 12, right: 12, top: 9, bottom: 9 })
+              .backgroundColor(item.isMe ? AppSettings.accentColor() : Color.White)
+              .borderRadius(8)
+          }
         }
         Text(item.time)
           .fontSize(11)
